@@ -12,7 +12,7 @@ DISCORD_WEBHOOK_URL = os.environ["DISCORD_WEBHOOK_URL"]
 
 def get_nhl_data():
     # 1. Fetch current standings
-    standings_resp = requests.get("https://api-web.nhle.com/v1/standings/now", timeout=15).json()
+    standings_resp = requests.get("https://api-web.nhle.com/v1/standings/now", timeout=120).json()
     west_teams = [
         t for t in standings_resp.get("standings", [])
         if t.get("conferenceAbbrev") == "W"
@@ -33,7 +33,7 @@ def get_nhl_data():
         )
 
     # 2. Fetch today's NHL schedule
-    sched_resp = requests.get(f"https://api-web.nhle.com/v1/schedule/{TODAY}", timeout=15).json()
+    sched_resp = requests.get(f"https://api-web.nhle.com/v1/schedule/{TODAY}", timeout=120).json()
     todays_games = []
     for week in sched_resp.get("gameWeek", []):
         if week.get("date") == TODAY:
@@ -73,7 +73,7 @@ Keep it crisp, use Discord markdown/bolding, and no fluff.
 """
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
-    resp = requests.post(url, json=payload, timeout=30).json()
+    resp = requests.post(url, json=payload, timeout=120).json()
     return resp["candidates"][0]["content"]["parts"][0]["text"]
 
 def post_to_discord(message):
