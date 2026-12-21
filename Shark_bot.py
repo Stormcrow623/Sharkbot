@@ -51,7 +51,48 @@ def get_nhl_data():
 
     return "\n".join(standings_summary), "\n".join(todays_games) or "No NHL games scheduled today."
 
-def generate_brief(standings_text, schedule_text):
+def get_last_3_games_stats():
+    sched = requests.get("https://api-web.nhle.com/v1/club-schedule-season/SJS/now", timeout=120).json()
+    completed = [g for g in sched.get("games", []) if g.get("gameState") in ("OFF", "FINAL")]
+    last_3 = completed[-3:]
+    if not last_3:
+        return "No completed games found."
+
+    totals = {}
+    game_lines = []
+
+    for g in last_3:
+        gid = g["id"]
+        opp = g["awayTeam"]["abbrev"] if g["homeTeam"]["abbrev"] == "SJS" else g["homeTeam"]["abbrev"]
+        date = g["gameDate"]
+        box = requests.get(f"https://api-web.nhle.com/v1/gamecenter/{gid}/boxscore", timeout=120).json()
+
+        is_home = box["homeTeam"]["abbrev"] == "SJS"
+        sjs_team = box["homeTeam"] if is_home else box["awayTeam"]
+        opp_team = box["awayTeam"] if is_home else box["homeTeam"]
+        game_lines.append(f"{date}: SJS {sjs_team.get('score', 0)} - {opp} {opp_team.get('score', 0)}")
+
+        pbg = box.get("playerByGameStats", {})
+        sjs_players = pbg.get("homeTeam" if is_home else "awayTeam", {})
+        for group in ("forwards", "defense"):
+            for p in sjs_players.get(group, []):
+                name = p.get("name", {}).get("default", "Unknown")
+                if name not in totals:
+                    totals[name] = {"G": 0, "A": 0, "SOG": 0, "GP": 0}
+                totals[name]["G"] += p.get("goals", 0)
+                totals[name]["A"] += p.get("assists", 0)
+                totals[name]["SOG"] += p.get("sog", 0)
+                totals[name]["GP"] += 1
+
+    # Format player lines sorted by points then SOG
+    player_lines = []
+    for name, s in sorted(totals.items(), key=lambda x: (x[1]["G"] + x[1]["A"], x[1]["SOG"]), reverse=True):
+        if s["G"] > 0 or s["A"] > 0 or s["SOG"] >= 4:
+            player_lines.append(f"{name}: {s['G']}G, {s['A']}A, {s['SOG']} SOG ({s['GP']} GP)")
+
+    return "Last 3 Results:\n" + "\n".join(game_lines) + "\n\nPlayer Totals (Last 3 Games):\n" + "\n".join(player_lines)
+
+def generate_brief(standings_text, schedule_text, recent_stats_text):
     prompt = f"""
 You are a sharp, energetic NHL playoff analyst writing a daily Discord update for two friends who have a $100 bet on the San Jose Sharks (SJS) to make the playoffs.
 
@@ -63,11 +104,15 @@ Here are the current Western Conference standings (sorted by points):
 Here is today's full NHL schedule (in MST):
 {schedule_text}
 
-Write a punchy, scannable Discord message (under 1,800 characters so it fits in one Discord post) with these exact sections:
+Here are San Jose's last 3 games and individual player stats (Goals, Assists, Shots on Goal):
+{recent_stats_text}
+
+Write a punchy, scannable Discord message (under 1,900 characters so it fits in one Discord post) with these exact sections:
 1. **🦈 Sharks Playoff Pulse**: San Jose's exact record, points, Western Conference rank, streak, and how many points out of a Wild Card / Pacific playoff spot they are.
 2. **🎯 Teams to Catch**: Briefly list the 3–4 teams directly ahead of San Jose in the standings (and their records/points).
 3. **📅 Today's Sharks Game**: State whether SJS plays today (opponent and MST start time) or if they're off.
 4. **🍿 Games That Matter Today (Rooting Guide)**: From today's schedule, highlight every game involving the Sharks OR the Western Conference/Pacific teams right ahead of them, and clearly tell us who to root for (and why it helps SJS climb the standings). If none of the relevant teams play today, say so briefly.
+5. **🔥 Last 3 Games: Hot Sticks & Due to Score**: Summarize who scored goals and got assists over the last 3 games, AND highlight 2–3 players with high shots on goal (SOG) and/or assists who haven't scored a goal yet (players playing well and due for a goal).
 
 Keep it crisp, use Discord markdown/bolding, and no fluff.
 """
@@ -82,7 +127,7 @@ Keep it crisp, use Discord markdown/bolding, and no fluff.
             return resp["candidates"][0]["content"]["parts"][0]["text"]
         last_error = f"{model}: HTTP {r.status_code} | {resp}"
     raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
-    
+
 def post_to_discord(message):
     # Discord webhook limit is 2,000 chars per message
     if len(message) > 1950:
@@ -92,6 +137,7 @@ def post_to_discord(message):
 
 if __name__ == "__main__":
     standings_text, schedule_text = get_nhl_data()
-    brief = generate_brief(standings_text, schedule_text)
+    recent_stats_text = get_last_3_games_stats()
+    brief = generate_brief(standings_text, schedule_text, recent_stats_text)
     post_to_discord(brief)
     print("Posted Sharks daily brief to Discord!")
