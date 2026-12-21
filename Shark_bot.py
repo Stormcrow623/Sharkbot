@@ -73,13 +73,14 @@ Keep it crisp, use Discord markdown/bolding, and no fluff.
 """
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={GEMINI_API_KEY}"
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
-   r = requests.post(url, json=payload, timeout=120)
-resp = r.json()
-if "candidates" not in resp:
-    raise RuntimeError(f"HTTP {r.status_code} | Gemini API error: {resp}")
-return resp["candidates"][0]["content"]["parts"][0]["text"]
-
-
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={GEMINI_API_KEY}"
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    r = requests.post(url, json=payload, timeout=120)
+    resp = r.json()
+    if "candidates" not in resp:
+        raise RuntimeError(f"HTTP {r.status_code} | Gemini API error: {resp}")
+    return resp["candidates"][0]["content"]["parts"][0]["text"]
+    
 def post_to_discord(message):
     # Discord webhook limit is 2,000 chars per message
     if len(message) > 1950:
