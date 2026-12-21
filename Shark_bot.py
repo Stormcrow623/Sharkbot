@@ -71,7 +71,7 @@ Write a punchy, scannable Discord message (under 1,800 characters so it fits in 
 
 Keep it crisp, use Discord markdown/bolding, and no fluff.
 """
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
     resp = requests.post(url, json=payload, timeout=30).json()
     return resp["candidates"][0]["content"]["parts"][0]["text"]
