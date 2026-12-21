@@ -1,0 +1,28 @@
+name: Daily Sharks Playoff Brief
+
+on:
+  schedule:
+    # Runs daily at 8:00 AM MST (15:00 UTC)
+    - cron: '0 15 * * *'
+  workflow_dispatch: # Lets you click a button to test it anytime
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Sharks Bot
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python sharks_bot.py
