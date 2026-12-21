@@ -71,15 +71,17 @@ Write a punchy, scannable Discord message (under 1,800 characters so it fits in 
 
 Keep it crisp, use Discord markdown/bolding, and no fluff.
 """
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={GEMINI_API_KEY}"
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={GEMINI_API_KEY}"
-    payload = {"contents": [{"parts": [{"text": prompt}]}]}
-    r = requests.post(url, json=payload, timeout=120)
-    resp = r.json()
-    if "candidates" not in resp:
-        raise RuntimeError(f"HTTP {r.status_code} | Gemini API error: {resp}")
-    return resp["candidates"][0]["content"]["parts"][0]["text"]
+    models = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    last_error = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        r = requests.post(url, json=payload, timeout=120)
+        resp = r.json()
+        if "candidates" in resp:
+            return resp["candidates"][0]["content"]["parts"][0]["text"]
+        last_error = f"{model}: HTTP {r.status_code} | {resp}"
+    raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
     
 def post_to_discord(message):
     # Discord webhook limit is 2,000 chars per message
