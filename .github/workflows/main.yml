@@ -3,7 +3,7 @@ name: Daily Sharks Playoff Brief
 on:
   schedule:
     # Runs daily at 8:00 AM MST (15:00 UTC)
-    - cron: '0 15 * * *'
+    - cron: '43 14 * * *'
   workflow_dispatch:
 
 jobs:
